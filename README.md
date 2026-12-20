@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# MentorConnect
 
-## Getting Started
+A student can bring a specific problem, find an alumnus with relevant experience, request a one-to-one session and turn the advice into a learning goal. Alumni can also answer questions, share interview experiences and mentor hackathon teams.
 
-First, run the development server:
+![MentorConnect student dashboard with recommended mentors, sessions and campus questions](docs/dashboard.png)
+
+## Try it in five minutes
+
+Use Node.js 24 LTS and npm. The project uses Next.js 16 App Router, React 19, MongoDB, Zod, LangGraph and Hugging Face Transformers.js. Local inference runs on the Node server using ONNX Runtime. A CPU is sufficient.
 
 ```bash
+ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open the app on port 3000. The first install includes an approximately 90 MB model and platform binaries. The environment variable skips optional CUDA libraries. The project also sets the npm equivalent for older installers. npm 11 may warn about the custom setting.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+1. Select **AI mentor match** and try “I need help turning my first design project into a portfolio.” Open a suggestion and request a 30-minute session.
+2. In **My sessions**, open an existing confirmed session. Download its calendar event or open the chat. Participants agree on a meeting place or video link themselves.
+3. In **Interview hub**, practice a question, reveal the checklist and add it to **My goals**. Ask for advice in **Community Q&A** or join a team in **Hackathons**.
+4. Press Ctrl+K or Cmd+K to search. Bookmark profiles and posts to revisit in **Saved**.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**The signed-out workspace is a simulation.** Its names, portraits, employers, ratings, posts, sessions and messages are fictional. Actions stay in browser storage under `mentorconnect.demo.v1`. Clear that key to reset it. No real mentor receives a demo request. Matching in the demo uses the original example corpus. Account and contact forms use the server. No sample profiles are seeded into a real college.
 
-## Learn More
+## Start a campus workspace
 
-To learn more about Next.js, take a look at the following resources:
+1. Start MongoDB on loopback or provision a managed MongoDB database. Use a dedicated database account restricted to this application. The app creates collection indexes on first connection.
+2. Copy `.env.example` to `.env.local` and configure the values below. Generate a random signing secret locally, for example with `openssl rand -hex 32`. Keep the file private. Restart Next after configuration changes.
+3. Register a student and an alumni mentor using separate browser profiles. For a pilot, check the student's college email and verify the alumnus against institutional records. A new campus begins with an empty directory.
+4. Grant approval with the coordinator screen or the operator command below. The student can now request a session. The mentor accepts or declines it in **My sessions**. Acceptance opens a private conversation. The app polls every five seconds in Messages and every 30 seconds elsewhere while visible.
+5. Test moderation by flagging a post. **Help & contact** files a ticket in the coordinator inbox. It does not email the team. No team photos are served.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Purpose |
+| --- | --- |
+| `MONGODB_URI`, `MONGODB_DB` | Connection string and database name. Defaults to the existing `Bridge` database name. |
+| `JWT_SECRET` | At least 32 characters, stable across restarts and replicas. Required with MongoDB for real accounts. |
+| `NEXT_PUBLIC_HOST` | Canonical origin, including scheme. Use HTTPS in production. Used for recovery links and origin checks. |
+| `CAMPUS_INVITE` | Optional shared registration code for both roles. Rotate it between pilot cohorts. |
+| `STUDENT_EMAIL_DOMAINS` | Optional comma-separated exact domains, without @. When set, new student registrations require an eight-digit email code, valid for ten minutes and five attempts. Existing accounts need a separate review. |
+| `EMAIL_USER`, `EMAIL_PASS` | Gmail address and app password for student codes and password resets. Reset links expire after 15 minutes. Live delivery requires SMTP access. |
+| `CAMPUS_ADMIN_IDS` | Comma-separated MongoDB account IDs allowed to open **Coordinator**. Use trusted database records to identify staff. Never grant access based only on a submitted name or email. |
+| `ENABLE_COACH`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional external coaching. Disabled by default. The model defaults to `gpt-4.1-mini`. Local matching works without these. |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**Important for a pilot** — Leaving both campus restrictions blank allows open student registration. Before sharing a link, restrict enrollment and confirm the institution's data policy. A shared code alone cannot establish individual identity. Use separate databases for separate institutions.
 
-## Deploy on Vercel
+### Coordinator operations
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+From a trusted database client, look up the verified staff account's `_id` in `StudentData` or `AlumniData`. Set `CAMPUS_ADMIN_IDS` and restart. Staff can approve and revoke alumni, resolve tickets and hide or restore posts. Check alumni records and email ownership out of band before approval. Approval verifies membership. The app does not independently validate an employer or skill.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Operators with database access can also run these commands from the repository root. The script reads `.env.local` if present.
+
+```bash
+npm run verify -- alumnus@example.edu
+npm run verify -- alumnus@example.edu --revoke
+```
+
+The previous account collection names and bcrypt hashes are retained. Back up before migration. Normalize legacy emails to lowercase and resolve duplicates within each role before creating the unique indexes. Review previously registered students and approve existing alumni explicitly. Old sessions and reset links need to be renewed. The former per-action API routes have been replaced.
+
+## How the AI works
+
+**Dashboard and directory.** Dashboard recommendations use overlapping interests. Directory filters use keyword and skill matches. This keeps ordinary browsing fast. The explicit AI match action uses a different ranking path.
+
+**Local semantic search.** [lib/embeddings.mjs](lib/embeddings.mjs) loads a pinned ONNX export of [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) and its tokenizer from `@xcidos/genesis-memory-model` (Apache-2.0). Transformers.js uses attention-masked mean pooling and L2 normalization to produce 384-dimensional vectors. The server batches 16 texts at a time, truncates to 128 tokens and caches up to 1,200 document vectors in memory. There is no model download at request time.
+
+**Ranking and retrieval.** [lib/guide.mjs](lib/guide.mjs) runs a LangGraph workflow. It ranks verified mentors by 84% cosine similarity, 10% exact skill signal and 6% experience capped at eight years. The weights are starting assumptions. Scores are not probabilities. It separately retrieves up to three relevant community sources. Sources can include the first reply for retrieval. Review match quality and exposure across disciplines before changing the weights.
+
+**Optional retrieval-augmented coaching.** With coaching enabled and the student opted in, the graph can ask OpenAI to propose one goal using only author-approved matching post excerpts. The request contains the student's query, numbered titles and body excerpts. It excludes private chats, account fields and replies. The app screens for some personal details, validates the function call and source number, and requires a student click to save the goal. No automated screening guarantees anonymity or factual accuracy. If the model declines, fails or has no permitted evidence, local results remain available.
+
+**MCP learning lab.** Run `npm run mcp` with an MCP client using stdio, or configure the client to run `node scripts/mcp.mjs` from the repository root. Call `find_mentors` with `{"goal":"Cloud deployment"}`. This tool uses the demo directory only and has no account-writing capability.
+
+## Validation and deployment
+
+| Command | What it checks |
+| --- | --- |
+| `npm run lint` | ESLint and Next.js rules |
+| `npm test` | Permissions, sessions, reversible actions, profile restrictions, five ranking examples, model output validation and a real MCP client/server round trip |
+| `npm run build` | Production compilation and route generation |
+| `npm run test:live` | Starts the production build on port 3317. Requires local MongoDB on 127.0.0.1 port 27017. Creates and drops its own random test database. Exercises email codes with a test callback, verification, private chat isolation, community actions, moderation and local AI. Does not send mail. |
+| `npm start` | Serve a completed production build on Node.js |
+
+Use a Node host with native ONNX support and sufficient memory for the model. Run the locked install and build commands above, then run `npm start` behind HTTPS. Configure the proxy to preserve the host, set a trustworthy real-client IP header and enforce body limits. Keep secrets in the hosting provider's secret store. Use persistent MongoDB with backups. The local cloud onboarding database is an in-memory MongoDB-compatible Java server and loses data on restart.
+
+Before admitting a full campus, verify email and recovery with a test mailbox, exercise the live flow on staging, agree on moderation and deletion procedures, and test concurrent bookings. The current pilot uses document revisions for conflicting edits, bounded snapshots (1,000 verified IDs, 200 posts and 100 sessions per user), process-local throttling and polling. It does not guarantee atomic conflict detection across separate bookings. For larger cohorts, add paginated queries, atomic slot reservations, shared rate limits, separately indexed messages and a persistent vector index. Benchmark the new index against the local ranking tests before switching.
+
+### Code and learning references
+
+- [app/Workspace.js](app/Workspace.js) coordinates browser navigation and demo isolation. [lib/actions.mjs](lib/actions.mjs) defines allowed changes. [lib/mongodb.js](lib/mongodb.js) scopes database reads and checks revisions.
+- [app/api](app/api) contains account, workspace, AI and coordinator handlers. [tests](tests) and [scripts/check-live.mjs](scripts/check-live.mjs) show how to test them.
+- [CNCF mentoring initiatives](https://github.com/cncf/mentoring), [Hugging Face Transformers.js](https://github.com/huggingface/transformers.js), [Sentence Transformers](https://github.com/UKPLab/sentence-transformers), [LangGraph.js](https://github.com/langchain-ai/langgraphjs) and [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) provide background for the project.
