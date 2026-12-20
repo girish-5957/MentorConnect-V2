@@ -55,7 +55,7 @@ function ProfileFields({ user = {}, mentor }) {
 }
 export function Account() {
   const {
-    state: { verifyEmail },
+    state: { verifyEmail, configured },
     page,
     account,
     go,
@@ -73,6 +73,23 @@ export function Account() {
     forgotPassword: ["Forgot password?", "forgot", "Send reset link"],
     resetPassword: ["Choose a new password", "reset", "Reset password"],
   }[page];
+  if (configured === false)
+    return (
+      <div className="auth">
+        <div className="card block">
+          <Brand />
+          <h2>Explore the public demo</h2>
+          <p>
+            Campus sign-in and registration are closed for this demo. Try
+            matching, practice interviews and sample sessions without creating
+            an account.
+          </p>
+          <button className="primary" onClick={() => go("")}>
+            Explore MentorConnect
+          </button>
+        </div>
+      </div>
+    );
   const register = action === "register";
   function submit(e) {
     e.preventDefault();
@@ -202,7 +219,7 @@ export function Account() {
 }
 export function SettingsPage() {
   const {
-    state: { me, demo },
+    state: { me, demo, configured },
     act,
     go,
     busy,
@@ -228,7 +245,7 @@ export function SettingsPage() {
           Save changes
         </button>
       </form>
-      {demo && (
+      {demo && configured && (
         <button className="link" onClick={() => go("registration")}>
           Create a campus account
         </button>
@@ -239,7 +256,7 @@ export function SettingsPage() {
 export function Contact() {
   const {
     account,
-    state: { me, demo },
+    state: { me, demo, configured },
     busy,
     error,
   } = useApp();
@@ -252,36 +269,53 @@ export function Contact() {
   return (
     <div className="split">
       <section className="card block">
-        <h2>{report ? "Report a post" : "Contact the campus team"}</h2>
-        <p>
-          Get help with verification, share feedback or report a safety concern.
-          Do not include passwords.
-        </p>
-        <form className="stack" onSubmit={send}>
-          <Field
-            name="name"
-            label="Your name"
-            defaultValue={demo ? "" : me.name}
-          />
-          <Field
-            name="email"
-            type="email"
-            label="Your email"
-            defaultValue={me.email}
-          />
-          <Field
-            name="message"
-            area
-            rows={6}
-            label="Message"
-            defaultValue={report ? "Post " + report + " — " : ""}
-          />
-          {error && <p role="alert">{error}</p>}
-          <button className="primary" disabled={busy}>
-            <Send size={17} />
-            Send message
-          </button>
-        </form>
+        {configured === false ? (
+          <>
+            <h2>About this demo</h2>
+            <p>
+              Try AI matching with a sample goal like “Prepare for a frontend
+              interview”. Your demo activity stays in this browser. Matching
+              sends the goal to the app server, so leave out personal details.
+            </p>
+            <p>
+              This demo uses fictional profiles. Campus registration, reports
+              and contact requests are unavailable here.
+            </p>
+          </>
+        ) : (
+          <>
+            <h2>{report ? "Report a post" : "Contact the campus team"}</h2>
+            <p>
+              Get help with verification, share feedback or report a safety
+              concern. Do not include passwords.
+            </p>
+            <form className="stack" onSubmit={send}>
+              <Field
+                name="name"
+                label="Your name"
+                defaultValue={demo ? "" : me.name}
+              />
+              <Field
+                name="email"
+                type="email"
+                label="Your email"
+                defaultValue={me.email}
+              />
+              <Field
+                name="message"
+                area
+                rows={6}
+                label="Message"
+                defaultValue={report ? "Post " + report + " — " : ""}
+              />
+              {error && <p role="alert">{error}</p>}
+              <button className="primary" disabled={busy}>
+                <Send size={17} />
+                Send message
+              </button>
+            </form>
+          </>
+        )}
       </section>
       <section className="card block">
         <h2>Frequently asked questions</h2>
@@ -300,7 +334,7 @@ export function Contact() {
           ],
           [
             "What happens in demo mode?",
-            "Profiles and activity are fictional. Changes stay in your browser. Account registration and contact forms use the campus server.",
+            "Profiles and activity are fictional. Changes stay in your browser.",
           ],
         ].map(([q, a]) => (
           <details key={q}>

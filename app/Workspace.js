@@ -362,9 +362,13 @@ export default function Workspace() {
               {state.demo && (
                 <div className="demoCard">
                   <strong>Demo workspace</strong>
-                  <button onClick={() => go("login")}>
-                    Sign in or register <ArrowRight size={15} />
-                  </button>
+                  {state.configured ? (
+                    <button onClick={() => go("login")}>
+                      Sign in or register <ArrowRight size={15} />
+                    </button>
+                  ) : (
+                    <p>Fictional profiles · saved in this browser</p>
+                  )}
                 </div>
               )}
               {nav(staff)}
@@ -410,7 +414,11 @@ export default function Workspace() {
                 <span>
                   <b>{me.name}</b>
                   <small>
-                    {me.role === "mentor" ? "Alumni mentor" : "Student"}
+                    {state.demo
+                      ? "Demo student"
+                      : me.role === "mentor"
+                        ? "Alumni mentor"
+                        : "Student"}
                   </small>
                 </span>
                 <ChevronDown size={16} />
@@ -430,14 +438,16 @@ export default function Workspace() {
                       <Sparkles /> AI mentor match
                     </button>
                     {state.demo ? (
-                      <>
-                        <button onClick={() => go("login")}>
-                          <LogIn /> Sign in
-                        </button>
-                        <button onClick={() => go("registration")}>
-                          <UsersRound /> Create account
-                        </button>
-                      </>
+                      state.configured && (
+                        <>
+                          <button onClick={() => go("login")}>
+                            <LogIn /> Sign in
+                          </button>
+                          <button onClick={() => go("registration")}>
+                            <UsersRound /> Create account
+                          </button>
+                        </>
+                      )
                     ) : (
                       <button
                         onClick={() => account({ action: "logout" }, "login")}

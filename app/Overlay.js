@@ -437,7 +437,7 @@ function Compose() {
 }
 function Discussion({ p }) {
   const {
-    state: { me },
+    state: { me, configured },
     act,
     busy,
     go,
@@ -473,13 +473,15 @@ function Discussion({ p }) {
             {p.members.some((m) => m.id === me.id) ? "Leave team" : "Join team"}
           </button>
         )}
-        <button
-          className="icon"
-          aria-label="Report post"
-          onClick={() => go("contact?report=" + encodeURIComponent(p.id))}
-        >
-          <Flag size={16} />
-        </button>
+        {configured !== false && (
+          <button
+            className="icon"
+            aria-label="Report post"
+            onClick={() => go("contact?report=" + encodeURIComponent(p.id))}
+          >
+            <Flag size={16} />
+          </button>
+        )}
       </div>
       {p.kind === "hackathons" && (
         <p>Team · {[p.name, ...p.members.map((m) => m.name)].join(", ")}</p>

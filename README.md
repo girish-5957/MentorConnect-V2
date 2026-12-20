@@ -20,7 +20,7 @@ Open the app on port 3000. The first install includes an approximately 90 MB mod
 3. In **Interview hub**, practice a question, reveal the checklist and add it to **My goals**. Ask for advice in **Community Q&A** or join a team in **Hackathons**.
 4. Press Ctrl+K or Cmd+K to search. Bookmark profiles and posts to revisit in **Saved**.
 
-**The signed-out workspace is a simulation.** Its names, portraits, employers, ratings, posts, sessions and messages are fictional. Actions stay in browser storage under `mentorconnect.demo.v1`. Clear that key to reset it. No real mentor receives a demo request. Matching in the demo uses the original example corpus. Account and contact forms use the server. No sample profiles are seeded into a real college.
+**The signed-out workspace is a simulation.** Its names, portraits, employers, ratings, posts, sessions and messages are fictional. Actions stay in browser storage under `mentorconnect.demo.v1`. Clear that key to reset it. No real mentor receives a demo request. Matching in the demo uses the original example corpus. The account, contact and reporting forms are hidden when the server has no campus database configuration. No sample profiles are seeded into a real college.
 
 ## Start a campus workspace
 
@@ -79,6 +79,14 @@ The previous account collection names and bcrypt hashes are retained. Back up be
 | `npm start` | Serve a completed production build on Node.js |
 
 Use a Node host with native ONNX support and sufficient memory for the model. Run the locked install and build commands above, then run `npm start` behind HTTPS. Configure the proxy to preserve the host, set a trustworthy real-client IP header and enforce body limits. Keep secrets in the hosting provider's secret store. Use persistent MongoDB with backups. The local cloud onboarding database is an in-memory MongoDB-compatible Java server and loses data on restart.
+
+### Vercel deployment
+
+Use the Next.js preset with Node.js 24, the repository root and the standard build command. Set `ONNXRUNTIME_NODE_INSTALL_CUDA=skip` in the build environment to use CPU inference. A public demo requires no student data, external model key or database. Start with the demo and confirm that `/api/workspace` returns `demo: true` and `configured: false` in a signed-out browser. Test **AI mentor match** with “Portfolio review”.
+
+For an accountless Vercel deployment, the owner must claim the project before the provider deadline. Keep the claim link private. After claiming, confirm the project's production domain and connect the GitHub repository under the project's Git settings for automatic releases from `main`.
+
+For campus use, configure a persistent MongoDB service accessible from the hosting region. Set the production-only signing key, canonical origin, registration restrictions, coordinator IDs and email credentials in Vercel settings before redeploying. Keep production secrets and data out of preview deployments. Test the full student and alumni flow with controlled accounts before inviting the college.
 
 Before admitting a full campus, verify email and recovery with a test mailbox, exercise the live flow on staging, agree on moderation and deletion procedures, and test concurrent bookings. The current pilot uses document revisions for conflicting edits, bounded snapshots (1,000 verified IDs, 200 posts and 100 sessions per user), process-local throttling and polling. It does not guarantee atomic conflict detection across separate bookings. For larger cohorts, add paginated queries, atomic slot reservations, shared rate limits, separately indexed messages and a persistent vector index. Benchmark the new index against the local ranking tests before switching.
 
