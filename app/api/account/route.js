@@ -1,14 +1,15 @@
 import { domains, issueCode, consumeCode } from "@/lib/campus.mjs";
 import {
   database,
+  identity,
   bodyFor,
   accounts,
   respond,
   failure,
   sessionCookie,
 } from "@/lib/mongodb";
-import { profile, check, note, short } from "@/lib/actions.mjs";
-import { randomBytes, createHash } from "node:crypto";
+import { check, note, short } from "@/lib/actions.mjs";
+import { randomBytes, createHash, createHmac } from "node:crypto";
 import nodemailer from "nodemailer";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -30,9 +31,12 @@ export async function POST(req) {
     if (action === "logout") return sessionCookie(respond({ ok: true }), null);
     const db = await database();
     if (action === "contact") {
+      const auth = await identity(req);
+      check(auth, "Sign in before sending a request.");
       const doc = {
-        name: short.parse(input.name),
-        email: z.email().parse(input.email),
+        name: auth.user.name,
+        email: auth.user.email,
+        accountId: auth.user._id,
         message: note.parse(input.message),
         createdAt: new Date(),
       };
@@ -57,7 +61,34 @@ export async function POST(req) {
       check(result.matchedCount, "That reset link is invalid or expired.");
       return sessionCookie(respond({ ok: true }), null);
     }
-    const email = z.email().max(254).parse(input.email?.trim?.().toLowerCase());
+    const email = z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(z.email().max(254))
+      .parse(input.email);
+    // Bound repeated attempts on each address even across multiple Node instances.
+    const limits = { login: 12, forgot: 3, code: 5, register: 8 };
+    check(Object.hasOwn(limits, action), "Unknown account action.");
+    const windowMs = 10 * 60 * 1000;
+    const bucket = Math.floor(Date.now() / windowMs);
+    const key = createHmac("sha256", process.env.JWT_SECRET)
+      .update(JSON.stringify([role, action, email, bucket]))
+      .digest("hex");
+    const attempt = await db
+      .collection("AuthAttempts")
+      .findOneAndUpdate(
+        { _id: key },
+        {
+          $inc: { count: 1 },
+          $setOnInsert: { expires: new Date((bucket + 1) * windowMs) },
+        },
+        { upsert: true, returnDocument: "after" },
+      );
+    check(
+      attempt.count <= limits[action],
+      "Too many attempts for this address. Please try again in ten minutes.",
+    );
     if (action === "register" || action === "code") {
       const restricted = role === "student" && domains().length > 0;
       if (restricted)
@@ -99,17 +130,14 @@ export async function POST(req) {
           process.env.CAMPUS_INVITE === input.invite,
         "Enter a valid campus invite code.",
       );
-      const fields = profile.parse(input);
-      if (role === "mentor")
-        check(
-          fields.company && fields.years != null,
-          "Enter your company and experience.",
-        );
+      const fields = { name: short.parse(input.name) };
       const secret = password(input.password);
       if (restricted)
         await consumeCode(db, email, input.code, process.env.JWT_SECRET);
       const user = {
         ...fields,
+        onboarded: false,
+        lastActive: Date.now(),
         collegeEmailVerified: !!restricted,
         email,
         password: await bcrypt.hash(secret, 12),

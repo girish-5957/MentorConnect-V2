@@ -28,7 +28,8 @@ import {
   values,
   total,
 } from "./ui";
-import { filterMentor, includes } from "./Pages";
+import { useMentors } from "./Discovery";
+import { includes } from "./Pages";
 import { request } from "./Workspace";
 
 function People({ list, reasons = [] }) {
@@ -36,7 +37,7 @@ function People({ list, reasons = [] }) {
   return (
     <div className="rows">
       {list.map((m, i) => (
-        <button className="row" key={m.id} onClick={() => open("mentor", m.id)}>
+        <button className="row" key={m.id} onClick={() => open("mentor", m)}>
           <Avatar person={m} />
           <span className="grow">
             <b>
@@ -53,10 +54,11 @@ function People({ list, reasons = [] }) {
 }
 function Find() {
   const {
-    state: { mentors, posts, sessions },
+    state: { posts, sessions },
   } = useApp();
   const [q, set] = useState("");
-  const people = mentors.filter((m) => filterMentor(m, q)).slice(0, 6);
+  const matches = useMentors({ keyword: q }, 250);
+  const people = matches?.results?.slice(0, 6) || [];
   const hits = posts
     .filter((p) => includes(p.title + " " + p.body, q))
     .slice(0, 8);
@@ -82,7 +84,9 @@ function Find() {
       {times.map((s) => (
         <SessionRow s={s} key={s.id} />
       ))}
-      {!people.length && !hits.length && !times.length && (
+      {!matches && <p>Searching…</p>}
+      {matches?.error && <p role="alert">{matches.error}</p>}
+      {matches?.results && !people.length && !hits.length && !times.length && (
         <Empty>No results. Try a different keyword.</Empty>
       )}
     </>
@@ -90,7 +94,7 @@ function Find() {
 }
 function Match() {
   const {
-    state: { demo, mentors, posts, coach },
+    state: { posts, coach },
     modal,
     open,
     act,
@@ -108,7 +112,7 @@ function Match() {
     try {
       const generate = values(e).generate === "on";
       show({
-        ...(await request("guide", { query: q, demo, generate })),
+        ...(await request("guide", { query: q, generate })),
         generate,
       });
     } catch (e) {
@@ -117,10 +121,7 @@ function Match() {
       wait(false);
     }
   }
-  const people =
-    result?.matches
-      .map((row) => mentors.find((m) => m.id === row.id))
-      .filter(Boolean) || [];
+  const people = result?.matches || [];
   const articles =
     result?.sources
       .map((id) => posts.find((p) => p.id === id))
@@ -197,7 +198,7 @@ function Match() {
           <h3>Closest mentors</h3>
           <People
             list={people}
-            reasons={result.matches.map((row) => row.reason)}
+            reasons={result.matches.map((row) => row.reasons.join(" · "))}
           />
           {!people.length && <Empty>No verified mentors yet.</Empty>}
           {articles.length > 0 && (
@@ -220,14 +221,13 @@ function Match() {
       <p className="muted">
         Local MiniLM embeddings compare your goal with profile descriptions and
         skills. Experience and exact skill matches help rank the results.
-        {demo ? " Uses the original demo profiles and posts." : ""}
       </p>
     </>
   );
 }
 function Mentor({ m }) {
   const {
-    state: { me, demo },
+    state: { me },
     open,
   } = useApp();
   return (
@@ -248,12 +248,51 @@ function Mentor({ m }) {
       <p className="body">
         {m.bio || "Available for individual career guidance."}
       </p>
+      {m.reasons?.length > 0 && (
+        <div className="why">
+          <b>Why this match</b>
+          <br />
+          {m.reasons.join(" · ")}
+        </div>
+      )}
       <p>
-        {m.years} years of experience ·{" "}
-        {demo ? "Sample profile" : "Verified alumnus"}
+        {m.degree} · {m.branch} · Class of {m.gradYear}
+        <br />
+        {m.industry} · {m.years} years of experience{m.city && " · " + m.city}
+        {m.country && ", " + m.country}
       </p>
-      {me.role === "student" && (
-        <button className="primary" onClick={() => open("request", m.id)}>
+      {m.projects && (
+        <p>
+          <strong>Projects</strong>
+          <br />
+          {m.projects}
+        </p>
+      )}
+      {m.interests.length > 0 && (
+        <p>
+          <strong>Interests</strong>
+          <br />
+          {m.interests.join(", ")}
+        </p>
+      )}
+      <p>
+        <strong>Mentorship</strong>
+        <br />
+        {m.types.join(" · ")}
+        <br />
+        {m.modes.join(" · ")}
+      </p>
+      <p>
+        {m.active && "Active this week · "}
+        {m.responseRate != null &&
+          Math.round(m.responseRate) + "% response rate · "}
+        {m.referrals} confirmed referrals
+        {m.count > 0 &&
+          " · " + m.rating.toFixed(1) + " / 5 from " + m.count + " ratings"}
+      </p>
+      {!m.accepting && <p>Requests are paused.</p>}
+      {me.role === "student" && m.accepting && (
+        <button className="primary" onClick={() => open("request", m)}>
           <CalendarPlus size={18} />
           Request a session
         </button>
@@ -262,12 +301,7 @@ function Mentor({ m }) {
   );
 }
 function Book({ m }) {
-  const {
-    act,
-    busy,
-    go,
-    state: { demo },
-  } = useApp();
+  const { act, busy, go } = useApp();
   async function book(e) {
     e.preventDefault();
     const data = values(e);
@@ -277,6 +311,8 @@ function Book({ m }) {
           action: "request",
           id: m.id,
           title: data.title,
+          service: data.service,
+          mode: data.mode,
           when: +new Date(data.when),
         },
         "Session requested",
@@ -287,6 +323,24 @@ function Book({ m }) {
   return (
     <form className="stack" onSubmit={book}>
       <strong>30 minutes with {m.name}</strong>
+      <div className="formGrid">
+        <label>
+          Service
+          <select name="service">
+            {m.types.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Meeting mode
+          <select name="mode">
+            {m.modes.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </select>
+        </label>
+      </div>
       <Field
         label="What would you like to discuss?"
         name="title"
@@ -295,10 +349,8 @@ function Book({ m }) {
       <Field label="Proposed date and time" type="datetime-local" name="when" />
       <p>
         Times are in {Intl.DateTimeFormat().resolvedOptions().timeZone}. Choose
-        a time within 180 days.{" "}
-        {demo
-          ? "Demo requests stay on this device."
-          : "Chat opens once your mentor accepts."}
+        a time within 180 days. Chat opens after acceptance. Email sessions
+        share both email addresses at that point.
       </p>
       <button className="primary" disabled={busy}>
         Send request <ArrowRight size={17} />
@@ -349,6 +401,78 @@ function Session({ s }) {
       <p>
         {dayTime(s.when)} · 30 min · {s.status}
       </p>
+      <p>
+        {[s.service, s.mode].filter(Boolean).join(" · ")}
+        {s.peerEmail && " · " + s.peerEmail}
+      </p>
+      {s.studentSummary && <p>Student goals · {s.studentSummary}</p>}
+      {s.status === "accepted" && s.when + 1800000 <= now && (
+        <>
+          {s.rating ? (
+            <p>Session rating · {s.rating} / 5</p>
+          ) : (
+            s.student === me.id && (
+              <form
+                className="inline"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (
+                    await act(
+                      {
+                        action: "review",
+                        rating: Number(values(e).rating),
+                        id: s.id,
+                      },
+                      "Thanks for your feedback",
+                    )
+                  )
+                    close();
+                }}
+              >
+                <label>
+                  Rate your session
+                  <select name="rating" required defaultValue="">
+                    <option value="">Select</option>
+                    {[5, 4, 3, 2, 1].map((n) => (
+                      <option key={n} value={n}>
+                        {n} / 5
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="soft" disabled={busy}>
+                  Submit rating
+                </button>
+              </form>
+            )
+          )}
+          {s.referralConfirmedAt ? (
+            <p>Referral confirmed at {s.referralCompany}</p>
+          ) : s.referralAt ? (
+            me.id === s.student ? (
+              <button
+                disabled={busy}
+                onClick={() => update("confirmReferral")}
+                className="soft"
+              >
+                Confirm referral at {s.referralCompany}
+              </button>
+            ) : (
+              <p>Awaiting referral confirmation</p>
+            )
+          ) : (
+            me.id === s.mentor && (
+              <button
+                disabled={busy}
+                onClick={() => update("refer")}
+                className="soft"
+              >
+                I referred this student to {me.company}
+              </button>
+            )
+          )}
+        </>
+      )}
       {s.status === "pending" && me.id === s.mentor && (
         <div className="inline">
           <button
@@ -591,11 +715,11 @@ function Notices() {
 }
 export default function Overlay() {
   const {
-    modal: { type, id },
+    modal: { type, id, mentor },
     state: { sessions, posts, mentors },
     error,
   } = useApp();
-  const m = mentors.find((x) => x.id === id);
+  const m = mentor || mentors.find((x) => x.id === id);
   const s = sessions.find((x) => x.id === id);
   const p = posts.find((x) => x.id === id);
   const [title, child] = {

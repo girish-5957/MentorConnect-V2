@@ -21,6 +21,7 @@ try {
   await db.collection("StudentData").insertOne({
     _id,
     name: "Admin",
+    onboarded: true,
     email,
     password: await bcrypt.hash(password, 10),
   });
@@ -67,7 +68,7 @@ try {
       if (result.headers.has("set-cookie"))
         cookie = result.headers.get("set-cookie").split(";")[0];
       const body = await result.json();
-      if (result.status !== status) {
+      if (![status].flat().includes(result.status)) {
         console.error(result.status, body.error, url, data?.action);
         throw Error("Bad response");
       }
@@ -82,10 +83,22 @@ try {
     name: "Test " + role,
     email: crypto.randomUUID() + "@example.invalid",
     password: crypto.randomUUID(),
-    title: "Engineer",
+    title: role === "student" ? "Product Management" : "Product Owner",
+    branch: "CS",
+    degree: "UG",
+    gradYear: 2022,
+    industry: "FinTech",
+    city: "Pune",
+    country: "India",
+    interests: "Coding Club",
+    projects: "GenAI analytics",
+    types: ["Mock interview", "Project guidance"],
+    modes: ["Chat", "Email"],
+    accepting: true,
+    desiredSkills: "Cloud",
     years: 5,
     company: "School",
-    skills: "Python, Cloud",
+    skills: role === "mentor" ? "Python, Cloud" : "Python",
     bio: "I work in data science.",
     action: "register",
     verified: true,
@@ -93,6 +106,11 @@ try {
   const a = profile("student"),
     b = profile("mentor");
   const c = profile("student");
+  assert.equal((await student("workspace")).me, null);
+  assert.equal((await student("health")).ready, true);
+  await student("matches", undefined, 401);
+  await student("matches", {}, 401);
+  await student("guide", { query: "cloud" }, 401);
   await student("account", { ...a, email: "wrong@elsewhere.invalid" }, 400);
   await student("account", a, 400);
   for (const data of [a, c])
@@ -109,6 +127,62 @@ try {
   console.log("domain, verification code and replay checks ok");
   await mentor("account", b);
   await other("account", c);
+  assert.equal((await student("workspace")).me.onboarded, false);
+  await student("matches", {}, 400);
+  await student(
+    "workspace",
+    { action: "publish", kind: "questions", title: "Test", body: "Hi" },
+    400,
+  );
+  const update = (
+    user,
+    {
+      name,
+      title,
+      branch,
+      degree,
+      gradYear,
+      industry,
+      city,
+      country,
+      interests,
+      projects,
+      types,
+      modes,
+      accepting,
+      years,
+      company,
+      skills,
+      bio,
+      desiredSkills,
+    },
+  ) =>
+    user("workspace", {
+      action: "profile",
+      name,
+      title,
+      branch,
+      degree,
+      gradYear,
+      industry,
+      city,
+      country,
+      interests,
+      projects,
+      types,
+      modes,
+      accepting,
+      years,
+      company,
+      skills,
+      bio,
+      desiredSkills,
+    });
+  await update(student, a);
+  await update(mentor, b);
+  await update(other, c);
+  await mentor("matches", {}, 400);
+  assert.equal((await student("matches", {})).total, 0);
   assert.equal((await mentor("workspace")).me.verified, false);
   await mentor(
     "workspace",
@@ -124,17 +198,81 @@ try {
   await admin("admin", approval);
   assert.equal((await mentor("workspace")).me.verified, true);
   const { id } = (await mentor("workspace")).me;
-  assert.ok((await student("workspace")).mentors.some((m) => m.id === id));
+  assert.deepEqual((await student("matches")).company, ["School"]);
+  await student("workspace", {
+    action: "saveSearch",
+    name: "Interviews",
+    filters: { company: "School", service: "Mock interview" },
+  });
+  assert.equal((await other("workspace")).me.searches.length, 0);
+  const hits = await student("matches", {
+    query: "Product Management",
+    company: "school",
+    service: "Mock interview",
+    gap: true,
+    active: true,
+    shared: true,
+    project: "genai",
+    branch: "cs",
+  });
+  assert.equal(hits.results[0].id, id);
+  assert.ok(
+    hits.results[0].reasons.some((text) => text.includes("Product Owner")),
+  );
+  for (const secret of [
+    "email",
+    "password",
+    "matchVector",
+    "vector",
+    "resetDigest",
+  ])
+    assert.ok(!(secret in hits.results[0]));
+  assert.equal((await student("matches", { minYears: 6 })).total, 0);
+  await student("workspace", { action: "save", id });
+  assert.equal((await student("workspace")).mentors[0].id, id);
+  await mentor("workspace", { action: "availability", accepting: false });
+  assert.deepEqual((await student("matches")).company, []);
+  assert.equal((await student("matches", {})).total, 0);
+  await student(
+    "workspace",
+    {
+      action: "request",
+      title: "Test",
+      when: Date.now() + 7200000,
+      mode: "Chat",
+      service: "Mock interview",
+      id,
+    },
+    400,
+  );
+  await mentor("workspace", { action: "availability", accepting: true });
+  await student(
+    "workspace",
+    {
+      action: "request",
+      title: "Test",
+      when: Date.now() + 7200000,
+      mode: "In person",
+      service: "Mock interview",
+      id,
+    },
+    400,
+  );
   console.log("accounts and verification ok");
   await student("workspace", {
     action: "request",
     id,
     title: "practice",
+    service: "Mock interview",
+    mode: "Email",
     when: Date.now() + 3600000,
   });
   const session = (await mentor("workspace")).sessions[0].id;
   await student("workspace", { action: "accept", id: session }, 400);
+  assert.equal((await student("workspace")).sessions[0].peerEmail, undefined);
   await mentor("workspace", { action: "accept", id: session });
+  assert.equal((await student("workspace")).sessions[0].peerEmail, b.email);
+  await student("workspace", { action: "review", id: session, rating: 5 }, 400);
   await student("workspace", { action: "message", id: session, body: "test" });
   await other(
     "workspace",
@@ -146,7 +284,29 @@ try {
     (await mentor("workspace")).sessions[0].messages[0].body,
     "test",
   );
-  console.log("private sessions ok");
+  await db
+    .collection("sessions")
+    .updateOne({ _id: session }, { $set: { when: Date.now() - 7200000 } });
+  await student("workspace", { action: "review", id: session, rating: 5 });
+  await student("workspace", { action: "review", id: session, rating: 3 }, 400);
+  await mentor("workspace", { action: "refer", id: session });
+  assert.equal((await student("matches", { referrals: true })).total, 0);
+  await student("workspace", { action: "confirmReferral", id: session });
+  const reviewed = await student("matches", {
+    company: "School",
+    referrals: true,
+    prompt: true,
+    minRating: 4.5,
+    endorsed: "Mock interview",
+  });
+  assert.equal(reviewed.results[0].referrals, 1);
+  assert.equal(reviewed.results[0].rating, 5);
+  await update(mentor, { ...b, company: "Another" });
+  assert.equal(
+    (await student("matches", { company: "Another", referrals: true })).total,
+    0,
+  );
+  console.log("private sessions, ratings and confirmed referrals ok");
   await mentor("workspace", {
     action: "publish",
     kind: "interviews",
@@ -165,10 +325,14 @@ try {
     message: "Test report",
   });
   await student("account", { action: "logout" });
-  assert.equal((await student("workspace")).demo, true);
+  assert.equal((await student("workspace")).me, null);
   await student("account", { ...a, action: "login" });
   assert.equal((await student("workspace")).me.email, a.email);
-  console.log("post, contact and login ok");
+  const saved = (await student("workspace")).me.searches[0];
+  assert.equal(saved.name, "Interviews");
+  assert.equal((await student("matches", saved.filters)).total, 0);
+  await student("workspace", { action: "removeSearch", id: saved.id });
+  console.log("post, contact, saved searches and login ok");
   assert.ok((await student("guide", { query: "data science" })).matches.length);
   console.log("live AI ok");
 
@@ -177,9 +341,105 @@ try {
   assert.equal((await admin("admin")).contact.length, 0);
   await admin("admin", { action: "hide", id: post });
   assert.equal((await student("workspace")).posts.length, 0);
+  // Competing proposals overlap by 15 minutes. Only one may become accepted.
+  const when = Date.now() + 90000000;
+  const booking = {
+    action: "request",
+    id,
+    title: "Calendar conflict",
+    service: "Mock interview",
+    mode: "Chat",
+    when,
+  };
+  await student("workspace", booking);
+  await other("workspace", { ...booking, when: when + 900000 });
+  const pending = (await mentor("workspace")).sessions.filter(
+    (s) => s.status === "pending",
+  );
+  assert.equal(pending.length, 2);
+  const decisions = await Promise.allSettled(
+    pending.map((s) =>
+      mentor("workspace", { action: "accept", id: s.id }, [200, 400, 409]),
+    ),
+  );
+  assert.ok(decisions.every((res) => res.status === "fulfilled"));
+  const accepted = (await mentor("workspace")).sessions.filter(
+    (s) => s.title === booking.title && s.status === "accepted",
+  );
+  assert.equal(accepted.length, 1);
+  console.log("competing booking check ok");
   await admin("admin", { action: "revoke", id });
   assert.equal((await mentor("workspace")).me.verified, false);
+  assert.equal((await student("matches", {})).total, 0);
   console.log("moderation ok");
+  // Exercise ranking over a campus-sized collection, independent of page order.
+  // Reuse vectors for identical descriptions. This database is private to this test.
+  const { profileVector } = await import("../lib/search.mjs");
+  const { parseProfile, fold, filterFields } =
+    await import("../lib/profile.mjs");
+  const profiles = await Promise.all(
+    [
+      {
+        title: "Mechanical Engineer",
+        skills: "CAD, Manufacturing",
+        bio: "Mechanical design and testing of turbines",
+        industry: "Energy",
+        projects: "Hydraulics",
+      },
+      {
+        title: "Product Owner",
+        skills: "Cloud, Research",
+        bio: "Product management strategy and product owner interviews",
+        industry: "FinTech",
+        projects: "Payments dashboard",
+      },
+      {
+        title: "Site Reliability Engineer",
+        skills: "Kubernetes, Linux, AWS",
+        bio: "Deploying web applications, server infrastructure and cloud hosting",
+        industry: "IT",
+        projects: "Kubernetes clusters",
+      },
+    ].map(async (values) => {
+      const fields = parseProfile(
+        { ...b, company: "Lab", ...values },
+        "mentor",
+      );
+      return {
+        ...fields,
+        lookup: Object.fromEntries(
+          Object.keys(filterFields).map((k) => [k, fold(fields[k])]),
+        ),
+        matchVector: await profileVector(fields),
+      };
+    }),
+  );
+  const batch = Array.from({ length: 1000 }, (_, i) => ({
+    ...profiles[i === 998 ? 1 : i === 999 ? 2 : 0],
+    _id: new ObjectId(),
+    email: "test" + i + "@example.invalid",
+    name: "User " + i,
+  }));
+  await db.collection("AlumniData").insertMany(batch);
+  await db
+    .collection("VerifiedAlumni")
+    .insertMany(batch.map(({ _id }) => ({ _id })));
+  const base = await student("matches", {});
+  assert.equal(base.total, 1000);
+  assert.equal(base.results.length, 12);
+  assert.equal(base.results[0].title, "Product Owner");
+  const query = "How can I deploy a web application to a production server?";
+  const focused = await student("matches", { query });
+  assert.equal(focused.results[0].title, "Site Reliability Engineer");
+  const end = await student("matches", { page: 84 });
+  assert.equal(end.results.length, 4);
+  assert.ok(!end.results.some((x) => base.results.some((y) => x.id === y.id)));
+  const filtered = await student("matches", { skills: "CAD", query });
+  assert.equal(filtered.total, 998);
+  assert.ok(filtered.results.every((x) => x.title === "Mechanical Engineer"));
+  console.log(
+    "1000 profiles, semantic reranking, hard filters and pagination ok",
+  );
 } finally {
   server?.kill();
   try {

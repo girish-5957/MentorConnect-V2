@@ -34,27 +34,17 @@ export const topicNames = {
   hackathons: "Hackathons",
 };
 export function Avatar({ person, size = 42 }) {
-  const pic = person.pic;
   return (
     <span
       aria-hidden="true"
-      className={"avatar " + (pic != null ? "photo" : "")}
-      style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.35,
-        backgroundPosition:
-          pic != null
-            ? (pic % 3) * 50 + "% " + Math.floor(pic / 3) * 50 + "%"
-            : undefined,
-      }}
+      className="avatar"
+      style={{ width: size, height: size, fontSize: size * 0.35 }}
     >
-      {pic == null &&
-        person.name
-          ?.split(" ")
-          .slice(0, 2)
-          .map((s) => s[0])
-          .join("")}
+      {person.name
+        ?.split(" ")
+        .slice(0, 2)
+        .map((s) => s[0])
+        .join("")}
     </span>
   );
 }
@@ -179,7 +169,7 @@ export function Save({ id }) {
 export function MentorCard({ m }) {
   const { open } = useApp();
   function view() {
-    open("mentor", m.id);
+    open("mentor", m);
   }
   return (
     <article className="card mentor">
@@ -195,6 +185,10 @@ export function MentorCard({ m }) {
         </span>
       </button>
       <Tags values={m.skills.slice(0, 3)} />
+      {m.reasons?.length > 0 && (
+        <p className="why">{m.reasons.slice(0, 2).join(" · ")}</p>
+      )}
+      {!m.accepting && <p>Requests paused</p>}
       <div className="cardfoot">
         <span className="rating">
           {m.count ? (

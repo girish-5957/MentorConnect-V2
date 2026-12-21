@@ -1,0 +1,424 @@
+[hidden] {
+  display: none !important;
+}
+.entry {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100dvh;
+  background: white;
+}
+.welcome {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: clamp(32px, 5.3vh, 74px) 5.2vw 0;
+  background: linear-gradient(155deg, #f5f3ff, #e9e5ff 54%, #d8d3fc);
+}
+.welcome .brand,
+.setupBar .brand {
+  font-size: 22px;
+  letter-spacing: -0.05em;
+}
+.intro {
+  margin-top: clamp(45px, 10vh, 160px);
+  z-index: 1;
+  max-width: 610px;
+}
+.intro h1 {
+  font-size: clamp(37px, 4.04vw, 74px);
+  font-weight: 800;
+  letter-spacing: -0.058em;
+  line-height: 1.13;
+}
+.intro em {
+  display: block;
+  color: var(--violet);
+  font-style: normal;
+}
+.intro p {
+  font-size: clamp(16px, 1.24vw, 20px);
+  color: #555672;
+  max-width: 460px;
+  margin-top: 21px;
+  line-height: 1.65;
+}
+.campusArt {
+  min-height: 300px;
+  flex: 1;
+  margin: -28px -5.2vw 0;
+  background: url(/campus.webp) 73% bottom/cover no-repeat;
+  mask-image: linear-gradient(transparent, black 19%);
+}
+.entryPane {
+  display: grid;
+  place-items: center;
+  padding: 48px 7vw;
+}
+.credentials {
+  width: min(100%, 410px);
+  margin: auto;
+}
+.credentials h2 {
+  font-size: clamp(30px, 2.5vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  margin-bottom: 8px;
+}
+.credentials > p {
+  font-size: 15px;
+}
+.credentials form {
+  margin-top: 28px;
+  gap: 20px;
+}
+.credentials label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.credentials input {
+  height: 48px;
+  border-radius: 10px;
+  border-color: #dbdce7;
+}
+.credentials input::placeholder {
+  color: #898da0;
+}
+.withIcon {
+  display: block;
+  position: relative;
+}
+.withIcon > svg {
+  position: absolute;
+  top: 15px;
+  left: 14px;
+  color: #818399;
+}
+.withIcon input {
+  padding-left: 42px;
+  padding-right: 42px;
+}
+.withIcon button {
+  position: absolute;
+  right: 6px;
+  top: 7px;
+}
+.password label {
+  margin-bottom: 7px;
+}
+.password .link {
+  float: right;
+  font-size: 13px;
+  line-height: 21px;
+}
+.roles {
+  padding: 5px;
+  background: #f3f3f9;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 12px;
+  margin-bottom: 4px;
+}
+.roles button {
+  height: 43px;
+  font-weight: 600;
+  color: #64677e;
+  border-radius: 9px;
+}
+.roles [aria-pressed="true"] {
+  background: white;
+  box-shadow:
+    0 2px 6px #27244717,
+    0 0 0 1px #28234406;
+  color: var(--violet);
+}
+.credentials .primary {
+  font-size: 15px;
+  min-height: 49px;
+  margin-top: 5px;
+}
+.credentials .switchForm {
+  text-align: center;
+  margin-top: 25px;
+  font-size: 14px;
+}
+.credentials .switchForm button {
+  font-size: inherit;
+}
+.setup {
+  min-height: 100dvh;
+  padding: clamp(18px, 4vw, 42px);
+  background: linear-gradient(165deg, #f1efff, #fbfbff);
+}
+.setupBar,
+.stepNav,
+.mentorStatus,
+.pageButtons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.setupBar {
+  max-width: 950px;
+  margin: 0 auto 32px;
+}
+.setup .profileForm {
+  margin: auto;
+  box-shadow: 0 8px 40px #281b6710;
+}
+.profileForm {
+  gap: 22px;
+  max-width: 700px;
+}
+.steps,
+.filterGrid,
+.formGrid {
+  display: grid;
+  gap: 15px;
+}
+.steps {
+  grid-template-columns: repeat(3, 1fr);
+}
+.steps span {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+  padding-bottom: 9px;
+  border-bottom: 3px solid var(--line);
+}
+.steps .here {
+  color: var(--violet);
+  border-color: var(--brand);
+}
+.profileForm h2 {
+  margin-bottom: 6px;
+  font-size: 24px;
+}
+.formGrid {
+  grid-template-columns: 1fr 1fr;
+}
+.formGrid select,
+.filterGrid select {
+  width: 100%;
+  max-width: none;
+}
+.multi {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.multi legend {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 9px;
+}
+.multi div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.multi label {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 9px 12px;
+  font-weight: 500;
+  border-radius: 10px;
+  border: 1px solid #dddfea;
+}
+.multi input {
+  margin: 0;
+  width: auto;
+}
+.multi label:has(:checked) {
+  color: var(--violet);
+  border-color: #b9aaff;
+  background: #f4f1ff;
+}
+input:read-only:not([type="checkbox"]):not([type="number"]):not(
+    [type="datetime-local"]
+  ) {
+  background: #f8f9fc;
+}
+input[type="checkbox"] {
+  accent-color: var(--brand);
+}
+.stepNav .primary {
+  margin-left: auto;
+}
+.mentorStatus,
+.discover {
+  padding: 24px;
+}
+.mentorStatus p,
+.why,
+.discover p {
+  font-size: 13px;
+}
+.why {
+  color: #535073;
+  line-height: 1.5;
+}
+.mentor .why {
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.mentor .cardfoot {
+  margin-top: auto;
+}
+.discover {
+  margin-bottom: 26px;
+}
+.discover h2,
+.findTools {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.discover h2 svg {
+  color: var(--brand);
+}
+.discover p {
+  margin: 6px 0 18px;
+}
+.findTools input {
+  flex: 1;
+  min-width: 0;
+}
+.filterGrid {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.flags {
+  margin: 22px 0 15px;
+}
+.reset {
+  margin-top: 15px;
+}
+.pageButtons {
+  justify-content: center;
+  margin-top: 25px;
+}
+@media (max-width: 970px) {
+  .entry {
+    grid-template-columns: 46% 54%;
+  }
+  .welcome {
+    padding-inline: 4vw;
+  }
+  .campusArt {
+    margin-inline: -4vw;
+  }
+  .entryPane {
+    padding-inline: 5vw;
+  }
+}
+@media (max-width: 760px) {
+  .entry {
+    display: flex;
+    flex-direction: column;
+  }
+  .welcome {
+    padding: 26px 6vw;
+    background:
+      linear-gradient(90deg, #f2efff 6%, #f2effff5 43%, transparent 69%),
+      url(/campus.webp) 76% 52% / cover no-repeat;
+    min-height: 120px;
+    justify-content: center;
+  }
+  .welcome .brand,
+  .setupBar .brand {
+    font-size: 19px;
+  }
+  .intro,
+  .campusArt {
+    display: none;
+  }
+  .entryPane {
+    padding: 40px 6vw;
+  }
+  .credentials form {
+    gap: 18px;
+  }
+  .roles button {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .findTools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .findTools input {
+    grid-column: 1/-1;
+    width: 100%;
+  }
+  .findTools button,
+  .stepNav button {
+    padding-inline: 9px;
+  }
+  .profileForm,
+  .discover {
+    padding: 18px;
+  }
+  .steps {
+    gap: 8px;
+  }
+  .steps span {
+    font-size: 11px;
+  }
+  .filterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+  .formGrid {
+    align-items: end;
+  }
+  .filterGrid input,
+  .formGrid input {
+    min-width: 0;
+  }
+}
+@media (max-width: 480px) {
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+  .credentials input,
+  .profileForm input {
+    font-size: 16px;
+  }
+  .steps span {
+    display: flex;
+    align-items: end;
+  }
+}
+.shortcuts,
+.shortcuts span,
+.inline.reset {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.shortcuts span {
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  background: var(--light);
+  color: var(--violet);
+  max-width: 100%;
+}
+.shortcuts button {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.shortcuts,
+.searchName {
+  margin-bottom: 12px;
+}
+.searchName {
+  max-width: 450px;
+}

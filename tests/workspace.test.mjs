@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sample } from "../lib/sample.mjs";
-import { change, applyLocal, unread } from "../lib/actions.mjs";
+import { sample, applyLocal } from "./fixtures.mjs";
+import { change, unread } from "../lib/actions.mjs";
 
 const start = sample();
 const run = (input, state = start) =>
@@ -23,6 +23,8 @@ test("only verified alumni publish interview reports", () => {
 test("session proposal, acceptance, messaging and cancellation", () => {
   const state = run({
     action: "request",
+    service: "Mock interview",
+    mode: "Chat",
     id: "mentor0",
     title: "Backend",
     when: Date.now() + 864000000,
@@ -49,7 +51,13 @@ test("session proposal, acceptance, messaging and cancellation", () => {
   );
 });
 test("past, conflicting and unverified bookings are denied", () => {
-  const data = { action: "request", title: "Practice", id: "mentor1" };
+  const data = {
+    action: "request",
+    service: "Mock interview",
+    mode: "Chat",
+    title: "Practice",
+    id: "mentor1",
+  };
   for (const when of [1, start.sessions[0].when, Date.now() + 181 * 86400000])
     assert.throws(() => run({ ...data, when }));
   assert.throws(() =>
@@ -72,7 +80,12 @@ test("profile updates cannot grant a role or replace email", () => {
     action: "profile",
     name: "Student",
     title: "CS",
-    bio: "",
+    bio: "My interests",
+    degree: "UG",
+    gradYear: 2026,
+    branch: "CS",
+    types: ["General advice"],
+    modes: ["Chat"],
     skills: "Python, Python, SQL",
     role: "mentor",
     verified: true,

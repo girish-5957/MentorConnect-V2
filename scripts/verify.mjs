@@ -8,7 +8,8 @@ try {
   const user = await db
     .collection("AlumniData")
     .findOne({ email: email.toLowerCase() });
-  if (!user) throw Error("No matching alumni registration");
+  if (!user || (!option && !user.onboarded))
+    throw Error("No matching completed alumni registration");
   const list = db.collection("VerifiedAlumni");
   if (option) await list.deleteOne({ _id: user._id });
   else

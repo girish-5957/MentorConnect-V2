@@ -240,20 +240,6 @@ button.row:hover,
   margin-top: auto;
   padding-top: 34px;
 }
-.demoCard {
-  padding: 15px 16px;
-  border-radius: 12px;
-  background: linear-gradient(112deg, #f2efff, #f8f7ff);
-  margin-bottom: 16px;
-  font-size: 13px;
-}
-.demoCard button {
-  display: flex;
-  color: var(--violet);
-  font-size: 12.5px;
-  margin-top: 4px;
-  font-weight: 570;
-}
 .surface {
   margin-left: var(--side);
 }
@@ -346,10 +332,6 @@ kbd {
   color: var(--violet);
   flex: none;
   font-weight: 700;
-}
-.photo {
-  background-image: url("/people.webp");
-  background-size: 300%;
 }
 .outside,
 .scrim {
@@ -888,7 +870,6 @@ dialog::backdrop {
   width: max-content;
   max-width: 90vw;
 }
-.auth,
 .loading {
   min-height: 100dvh;
   display: flex;
@@ -898,21 +879,6 @@ dialog::backdrop {
   gap: 30px;
   padding: 28px 16px;
   background: linear-gradient(155deg, #ebe7ff, #faf9ff);
-}
-.auth .block {
-  max-width: 485px;
-  padding: 32px;
-  gap: 25px;
-}
-.auth .brand {
-  margin: auto;
-}
-.accountLinks {
-  display: flex;
-  justify-content: space-between;
-  color: var(--violet);
-  font-size: 13px;
-  font-weight: 580;
 }
 .loading i {
   height: 24px;

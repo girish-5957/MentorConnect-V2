@@ -94,6 +94,12 @@ export const examples = directory.map(
     id: "mentor" + i,
     role: "mentor",
     verified: true,
+    onboarded: true,
+    accepting: true,
+    types: ["Mock interview"],
+    modes: ["Chat"],
+    interests: [],
+    desiredSkills: [],
     name,
     title,
     company,
@@ -108,6 +114,11 @@ export const examples = directory.map(
 export function sample(now = Date.now()) {
   const me = {
     id: "student",
+    onboarded: true,
+    types: ["Mock interview"],
+    modes: ["Chat"],
+    interests: [],
+    desiredSkills: [],
     role: "student",
     name: "Arjun Mehta",
     title: "Computer Science",
@@ -251,5 +262,19 @@ export function sample(now = Date.now()) {
       at: now - 3600000,
     })),
   }));
-  return { me, mentors: examples, sessions, posts, demo: true };
+  return { me, mentors: examples, sessions, posts };
+}
+export function applyLocal(state, op) {
+  const { bucket, fields, record, insert } = op;
+  return {
+    ...state,
+    [bucket]:
+      bucket === "me"
+        ? { ...state.me, ...fields }
+        : insert
+          ? [fields, ...state[bucket]]
+          : state[bucket].map((item) =>
+              item.id === record.id ? { ...item, ...fields } : item,
+            ),
+  };
 }

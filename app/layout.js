@@ -1,6 +1,7 @@
 import "@fontsource-variable/inter";
 import "@fontsource-variable/plus-jakarta-sans";
 import "./globals.css";
+import "./access.css";
 
 export const metadata = {
   title: "MentorConnect | Campus mentorship",

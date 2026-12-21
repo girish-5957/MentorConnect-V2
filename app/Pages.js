@@ -29,23 +29,14 @@ import {
 
 export const includes = (text, q) =>
   text.toLowerCase().includes(q.toLowerCase().trim());
-export const filterMentor = (m, q) =>
-  includes([m.name, m.company, m.title, ...m.skills, m.bio].join(" "), q);
+import { Recommendations, MentorStatus } from "./Discovery";
 export function Dashboard() {
   const {
     now,
-    state: { me, mentors, sessions, posts },
+    state: { me, sessions, posts },
     open,
     go,
   } = useApp();
-  const score = (m) =>
-    m.skills.filter((s) =>
-      me.skills.some((i) => i.toLowerCase() === s.toLowerCase()),
-    ).length;
-  const list = mentors
-    .filter((m) => me.id !== m.id)
-    .sort((a, b) => score(b) - score(a))
-    .slice(0, 3);
   const upcoming = sessions
     .filter((s) => s.when + 1800000 > now && s.status === "accepted")
     .sort((a, b) => a.when - b.when);
@@ -87,9 +78,7 @@ export function Dashboard() {
           <ArrowRight size={17} />
         </button>
       )}
-      <Section title="Recommended mentors" to="mentors">
-        <MentorGrid list={list} />
-      </Section>
+      {me.role === "student" ? <Recommendations /> : <MentorStatus />}
       <div className="split">
         <Section
           title={
@@ -168,44 +157,6 @@ function Tabs({ options, selected, set }) {
         </button>
       ))}
     </div>
-  );
-}
-export function Directory() {
-  const {
-    state: { mentors },
-    open,
-  } = useApp();
-  const [q, set] = useState("");
-  const [skill, pick] = useState("");
-  return (
-    <>
-      <div className="toolbar">
-        <Filter
-          value={q}
-          set={set}
-          placeholder="Search by name, expertise or company"
-        />
-        <select
-          aria-label="Filter expertise"
-          value={skill}
-          onChange={(e) => pick(e.target.value)}
-        >
-          <option value="">All skills</option>
-          {[...new Set(mentors.flatMap((m) => m.skills))].sort().map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
-        <button className="primary" onClick={() => open("match")}>
-          <Sparkles size={18} />
-          AI mentor match
-        </button>
-      </div>
-      <MentorGrid
-        list={mentors.filter(
-          (m) => filterMentor(m, q) && (!skill || m.skills.includes(skill)),
-        )}
-      />
-    </>
   );
 }
 export function Sessions() {

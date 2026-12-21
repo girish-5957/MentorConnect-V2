@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { sample } from "../lib/sample.mjs";
+import { sample } from "./fixtures.mjs";
 import { guide, parseProposal } from "../lib/guide.mjs";
 import { embed } from "../lib/embeddings.mjs";
 
@@ -48,7 +48,7 @@ test("model tool proposals require an allowed source and safe fields", () => {
   ])
     assert.equal(call(input), null);
 });
-test("MCP stdio exposes only sandbox mentor search", async () => {
+test("MCP stdio ranks only caller-provided profiles", async () => {
   const client = new Client({ name: "test", version: "1.0" });
   try {
     await client.connect(
@@ -64,7 +64,7 @@ test("MCP stdio exposes only sandbox mentor search", async () => {
     );
     const response = await client.callTool({
       name: "find_mentors",
-      arguments: { goal: "Cloud deployment" },
+      arguments: { goal: "Cloud deployment", profiles: sample().mentors },
     });
     assert.equal(
       JSON.parse(response.content[0].text).mentors[0].name,

@@ -94,7 +94,9 @@ export default function Coordinator() {
                 </b>
                 <p className="body">
                   {r.message ||
-                    [r.title, r.company, r.body].filter(Boolean).join(" · ")}
+                    [r.degree, r.branch, r.gradYear, r.title, r.company, r.body]
+                      .filter(Boolean)
+                      .join(" · ")}
                 </p>
               </div>
               <button

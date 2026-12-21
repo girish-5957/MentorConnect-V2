@@ -9,7 +9,7 @@ const config = {
     "@langchain/core",
   ],
   outputFileTracingIncludes: {
-    "/api/guide": ["./node_modules/@xcidos/genesis-memory-model/**/*"],
+    "/api/*": ["./node_modules/@xcidos/genesis-memory-model/**/*"],
   },
   async headers() {
     return [

@@ -18,20 +18,17 @@ import {
   Bell,
   Search,
   ChevronDown,
-  LogIn,
   LogOut,
   UserRound,
   Sparkles,
-  ArrowRight,
   Command,
   X,
 } from "lucide-react";
-import { applyLocal, change, Invalid, unread } from "@/lib/actions.mjs";
-import { sample } from "@/lib/sample.mjs";
+import { unread } from "@/lib/actions.mjs";
+import { Directory } from "./Discovery";
 import { Avatar, Brand, Context } from "./ui";
 import {
   Dashboard,
-  Directory,
   Community,
   Sessions,
   Messages,
@@ -73,14 +70,12 @@ const pages = {
   profile: SettingsPage,
   contact: Contact,
 };
-const accounts = ["login", "registration", "forgotPassword", "resetPassword"];
 const aliases = {
   network: "mentors",
   alumniFilter: "mentors",
   aluminiFilter: "mentors",
   placement: "interviews",
 };
-const key = "mentorconnect.demo.v1";
 export async function request(url, data) {
   const res = await fetch(
     "/api/" + url,
@@ -97,13 +92,6 @@ export async function request(url, data) {
   const body = await res.json();
   if (!res.ok) throw Error(body.error || "Please try again.");
   return body;
-}
-function demo() {
-  try {
-    return JSON.parse(localStorage.getItem(key)) || sample();
-  } catch {
-    return sample();
-  }
 }
 export default function Workspace() {
   const path = usePathname().replace(/^\//, "");
@@ -123,6 +111,7 @@ export default function Workspace() {
   const [drawer, setDrawer] = useState(false);
   const timer = useRef();
   const version = useRef(0);
+  const accountId = useRef(null);
   const notify = useCallback((msg) => {
     setToast(msg);
     clearTimeout(timer.current);
@@ -132,8 +121,17 @@ export default function Workspace() {
     const seq = ++version.current;
     const data = await request("workspace");
     if (seq !== version.current) return;
-    setState(data.demo ? { ...demo(), ...data } : data);
-  }, []);
+    // Another tab can switch accounts. Discard the previous user's open views.
+    if (accountId.current !== data.me?.id) {
+      accountId.current = data.me?.id;
+      setThread(null);
+      setPanel("");
+      setModal(null);
+      setDrawer(false);
+      setError("");
+    }
+    setState(data);
+  }, [setThread, setPanel, setModal, setDrawer, setError]);
   useEffect(() => {
     let active = true;
     const load = () =>
@@ -148,7 +146,7 @@ export default function Workspace() {
     };
   }, [refresh]);
   useEffect(() => {
-    if (state?.demo !== false) return;
+    if (!state?.me?.id) return;
     const timer = setInterval(
       () => {
         if (!document.hidden)
@@ -159,7 +157,7 @@ export default function Workspace() {
       page === "messages" ? 5000 : 30000,
     );
     return () => clearInterval(timer);
-  }, [refresh, state?.demo, page, notify]);
+  }, [refresh, state?.me?.id, page, notify]);
   function close() {
     setModal(null);
     setPanel("");
@@ -168,7 +166,9 @@ export default function Workspace() {
   }
   function open(type, id) {
     close();
-    setModal({ type, id });
+    setModal(
+      typeof id === "object" ? { type, id: id.id, mentor: id } : { type, id },
+    );
   }
   function go(dest, conversation) {
     close();
@@ -206,24 +206,16 @@ export default function Workspace() {
     setBusy(true);
     setError("");
     try {
-      if (state.demo) {
-        const updated = applyLocal(
-          state,
-          change(state, input, crypto.randomUUID()),
-        );
-        localStorage.setItem(key, JSON.stringify(updated));
-        setState(updated);
-      } else {
-        await request("workspace", input);
-        await refresh();
-      }
+      await request("workspace", input);
+      await refresh();
       if (success) notify(success);
       return true;
     } catch (e) {
-      const msg =
-        e instanceof Invalid || !state.demo
-          ? e.message
-          : "Check your entries and choose a future time within 180 days.";
+      const msg = e.message;
+      if (msg === "Please sign in again.") {
+        close();
+        await refresh();
+      }
       if (modal) setError(msg);
       else notify(msg);
       return false;
@@ -248,6 +240,7 @@ export default function Workspace() {
         notify("Message received by the campus team.");
         return true;
       }
+      setThread(null);
       await refresh();
       go(dest || "");
       if (input.action === "reset")
@@ -276,7 +269,7 @@ export default function Workspace() {
         )}
       </main>
     );
-  const { me, sessions, posts } = state;
+  const { me, sessions = [], posts = [] } = state;
   const count = sessions.reduce((n, s) => n + unread(s, me), 0);
   const notices = [
     ...sessions.filter((s) => s.updated > me.seen),
@@ -328,8 +321,10 @@ export default function Workspace() {
         notices,
       }}
     >
-      {accounts.includes(page) ? (
+      {!me || page === "resetPassword" ? (
         <Account key={page} />
+      ) : !me.onboarded ? (
+        <SettingsPage key={me.id} onboarding />
       ) : (
         <>
           {drawer && (
@@ -359,18 +354,6 @@ export default function Workspace() {
               {nav(community)}
             </nav>
             <div className="asideBottom">
-              {state.demo && (
-                <div className="demoCard">
-                  <strong>Demo workspace</strong>
-                  {state.configured ? (
-                    <button onClick={() => go("login")}>
-                      Sign in or register <ArrowRight size={15} />
-                    </button>
-                  ) : (
-                    <p>Fictional profiles · saved in this browser</p>
-                  )}
-                </div>
-              )}
               {nav(staff)}
               {nav(help)}
             </div>
@@ -414,11 +397,7 @@ export default function Workspace() {
                 <span>
                   <b>{me.name}</b>
                   <small>
-                    {state.demo
-                      ? "Demo student"
-                      : me.role === "mentor"
-                        ? "Alumni mentor"
-                        : "Student"}
+                    {me.role === "mentor" ? "Alumni mentor" : "Student"}
                   </small>
                 </span>
                 <ChevronDown size={16} />
@@ -437,24 +416,11 @@ export default function Workspace() {
                     <button onClick={() => open("match")}>
                       <Sparkles /> AI mentor match
                     </button>
-                    {state.demo ? (
-                      state.configured && (
-                        <>
-                          <button onClick={() => go("login")}>
-                            <LogIn /> Sign in
-                          </button>
-                          <button onClick={() => go("registration")}>
-                            <UsersRound /> Create account
-                          </button>
-                        </>
-                      )
-                    ) : (
-                      <button
-                        onClick={() => account({ action: "logout" }, "login")}
-                      >
-                        <LogOut /> Sign out
-                      </button>
-                    )}
+                    <button
+                      onClick={() => account({ action: "logout" }, "login")}
+                    >
+                      <LogOut /> Sign out
+                    </button>
                   </div>
                 </>
               )}
@@ -468,7 +434,7 @@ export default function Workspace() {
                   </button>
                 </div>
               )}
-              <Page key={page} />
+              <Page key={me.id + page} />
             </main>
           </div>
           {modal && <Overlay key={modal.type + modal.id} />}

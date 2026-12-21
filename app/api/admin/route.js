@@ -14,9 +14,21 @@ export async function GET(req) {
     const [alumni, verified, contact, posts] = await Promise.all([
       db
         .collection("AlumniData")
-        .find({}, { projection: { name: 1, email: 1, company: 1, title: 1 } })
+        .find(
+          { onboarded: true },
+          {
+            projection: {
+              name: 1,
+              email: 1,
+              company: 1,
+              title: 1,
+              branch: 1,
+              degree: 1,
+              gradYear: 1,
+            },
+          },
+        )
         .sort({ createdAt: -1 })
-        .limit(1000)
         .toArray(),
       db.collection("VerifiedAlumni").find().toArray(),
       db
@@ -71,7 +83,9 @@ export async function POST(req) {
           .collection("Contact")
           .updateOne({ _id }, { $set: { resolved: true, closed: audit } });
       } else {
-        check(await db.collection("AlumniData").findOne({ _id }));
+        check(
+          await db.collection("AlumniData").findOne({ _id, onboarded: true }),
+        );
         const list = db.collection("VerifiedAlumni");
         if (action === "verify")
           await list.updateOne(
