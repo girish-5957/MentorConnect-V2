@@ -165,9 +165,17 @@ export function Account() {
                   className="soft"
                   disabled={busy}
                   onClick={(e) => {
-                    const email = e.currentTarget.form.elements.email;
-                    if (email.reportValidity())
-                      account({ action: "code", role, email: email.value });
+                    const { email, invite } = e.currentTarget.form.elements;
+                    if (
+                      email.reportValidity() &&
+                      (!invite || invite.reportValidity())
+                    )
+                      account({
+                        action: "code",
+                        role,
+                        email: email.value,
+                        invite: invite?.value,
+                      });
                   }}
                 >
                   Send code

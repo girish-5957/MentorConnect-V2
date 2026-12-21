@@ -4,12 +4,16 @@ services:
     name: mentorconnect
     runtime: node
     plan: free
-    buildCommand: ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci && npm run build
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start -- --hostname 0.0.0.0
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: "24"
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+      - key: ONNXRUNTIME_NODE_INSTALL_CUDA
+        value: "skip"
       - key: NEXT_TELEMETRY_DISABLED
         value: "1"
       - key: MONGODB_URI
@@ -19,6 +23,6 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: CAMPUS_INVITE
-        sync: false
+        generateValue: true
       - key: ENABLE_COACH
         value: "false"

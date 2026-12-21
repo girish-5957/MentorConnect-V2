@@ -1,3 +1,4 @@
+import { checkDeployment } from "./check-deployment.mjs";
 import { issueCode } from "../lib/campus.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -16,6 +17,7 @@ const _id = new ObjectId();
 let server;
 try {
   const key = crypto.randomUUID();
+  const invite = crypto.randomUUID();
   const password = crypto.randomUUID();
   const email = "coordinator@example.invalid";
   await db.collection("StudentData").insertOne({
@@ -44,7 +46,10 @@ try {
         CAMPUS_ADMIN_IDS: String(_id),
         JWT_SECRET: key,
         STUDENT_EMAIL_DOMAINS: "example.invalid",
-        CAMPUS_INVITE: "",
+        CAMPUS_INVITE: invite,
+        RESEND_API_KEY: "",
+        EMAIL_USER: "",
+        EMAIL_PASS: "",
         ENABLE_COACH: "false",
       },
     },
@@ -57,6 +62,9 @@ try {
     } catch {}
   }
 
+  const release = await checkDeployment(new URL(root).origin);
+  assert.ok(release.invite && release.verifyEmail);
+  console.log("deployment check passed");
   function actor() {
     let cookie = "";
     return async function call(url, data, status = 200) {
@@ -101,12 +109,22 @@ try {
     skills: role === "mentor" ? "Python, Cloud" : "Python",
     bio: "I work in data science.",
     action: "register",
+    invite,
     verified: true,
   });
   const a = profile("student"),
     b = profile("mentor");
   const c = profile("student");
   assert.equal((await student("workspace")).me, null);
+  assert.equal((await student("workspace")).invite, true);
+  for (const payload of [
+    { ...a, invite: undefined },
+    { ...b, invite: "wrong" },
+    { ...a, action: "code", invite: "wrong" },
+  ]) {
+    const denied = await student("account", payload, 400);
+    assert.match(denied.error, /invite/);
+  }
   assert.equal((await student("health")).ready, true);
   await student("matches", undefined, 401);
   await student("matches", {}, 401);
