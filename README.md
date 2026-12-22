@@ -8,7 +8,9 @@ Find a mentor for a specific challenge, book a conversation and turn the advice 
 
 [Product tour](#product-tour) · [How matching works](#how-matching-works) · [Local setup](#local-setup) · [Campus deployment](docs/deployment.md) · [Testing](#testing)
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/girish-5957/MentorConnect-V2)
+**[Open MentorConnect](https://mentorconnect-y6qq.onrender.com/)**
+
+Registration requires a campus invite code. The first visit after inactivity may take about a minute.
 
 </div>
 
@@ -109,6 +111,8 @@ Open [localhost:3000](http://localhost:3000). Check [database readiness](http://
 4. Open **Find mentors** as the student. Request a session, then accept it under **My sessions** as the mentor. Check private chat and calendar export.
 
 ## Campus deployment
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/girish-5957/MentorConnect-V2)
 
 [Deploy to Render](https://render.com/deploy?repo=https://github.com/girish-5957/MentorConnect-V2) using the [Blueprint](render.yaml). It creates an invite-only service and generates a session signing key. You supply the Atlas connection string privately in Render and allow the service's outbound IP ranges in Atlas.
 
