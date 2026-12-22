@@ -118,6 +118,8 @@ Open [localhost:3000](http://localhost:3000). Check [database readiness](http://
 
 **Before inviting students**, follow the [deployment and operations guide](docs/deployment.md) to assign a coordinator, set up email, check privacy settings, verify the public URL and test both roles. Each institution should have its own database.
 
+For an existing service, check [GitHub auto-deploy settings](docs/deployment.md#updates-from-github), [verify email delivery and password recovery](docs/deployment.md#enable-mail-in-stages-on-render-free), then [configure optional AI coaching](docs/deployment.md#6-enable-optional-ai-coaching).
+
 ## Testing
 
 Run from the repository root. The integration suite requires a running local MongoDB and a completed production build.
@@ -127,8 +129,8 @@ Run from the repository root. The integration suite requires a running local Mon
 | `npm run lint` | ESLint and Next.js rules |
 | `npm test` | Profile permissions, filters, ranking, bookings, email handling and MCP |
 | `npm run build` | Production compilation and route generation |
-| `npm run test:live` | Launches the built app on loopback port 3317, creates an isolated MongoDB database, exercises two-sided sessions, moderation, invitation checks and a 1,000-profile ranking scenario, then removes the database |
-| `npm run check:deployment -- https://your-service.onrender.com` | Checks the deployed home page, database readiness, registration policy and signed-out directory protection without creating accounts |
+| `npm run test:live` | Launches the built app on loopback port 3317, creates an isolated MongoDB database, exercises two-sided sessions, moderation, invitation checks, simulated email verification, single-use password recovery, simulated OpenAI coaching and a 1,000-profile ranking scenario, then removes the database |
+| `npm run check:deployment -- https://your-service.onrender.com` | Checks the deployed home page, database readiness, registration policy, recovery and coaching configuration, and signed-out directory protection without creating accounts |
 | `npm audit` | Dependency advisories for the locked install |
 
 ## Code map

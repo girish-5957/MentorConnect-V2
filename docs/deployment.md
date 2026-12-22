@@ -23,6 +23,12 @@ This guide sets up one institution with a public HTTPS sign-in page and invitati
 
 The Blueprint uses Render Free for evaluation. [Free web services](https://render.com/docs/free) spin down after 15 idle minutes and block outbound SMTP ports. Choose an always-on plan with sufficient memory for server-side AI, test expected traffic and confirm database backups before campus-wide rollout. Review costs with the institution.
 
+### Updates from GitHub
+
+Open the existing **web service → Settings → Build & Deploy**. Check the repository, branch and **Auto-Deploy**. With `main` and **On Commit**, a push or merge to `main` triggers a build. Wait for **Live** in Events and compare the commit with GitHub. A local commit, a push to a different branch or a failed build won't update the live application. [Render documents the other trigger modes](https://render.com/docs/deploys#configuring-auto-deploys).
+
+Blueprint sync controls changes to `render.yaml` separately. If Blueprint sync is manual, sync the latest Blueprint before editing coaching settings on older deployments. The current Blueprint leaves optional mail and coaching settings in the service dashboard. [Render preserves existing variables omitted from a Blueprint](https://render.com/docs/blueprint-spec#environment-variables). Enter secret values directly under **Environment** and deploy the changes. Keep the existing database URI, signing key and invitation code intact.
+
 ## 3. Verify the release
 
 Run from a checkout with Node.js 24. Substitute the real HTTPS origin from Render.
@@ -31,7 +37,7 @@ Run from a checkout with Node.js 24. Substitute the real HTTPS origin from Rende
 npm run check:deployment -- https://your-service.onrender.com
 ```
 
-The check sends signed-out GET requests. It confirms the app title, database readiness, an empty guest session, an enrollment restriction and HTTP 401 for anonymous mentor discovery. It reads no credentials and creates no accounts. If the service is waking up, wait for startup and retry.
+The check sends signed-out GET requests. It confirms the app title, database readiness, an empty guest session, an enrollment restriction and HTTP 401 for anonymous mentor discovery. It also reports whether recovery and coaching settings are present. It reads no credentials and creates no accounts. A configured flag cannot verify delivery, billing or API permissions. If the service is waking up, wait for startup and retry.
 
 | Endpoint | Expected result |
 | --- | --- |
@@ -68,6 +74,20 @@ A campus invite limits registration but does not prove identity. The initial inv
 
 Leaving both `CAMPUS_INVITE` and `STUDENT_EMAIL_DOMAINS` blank opens student signup. Review existing accounts separately when changing enrollment rules.
 
+### Enable mail in stages on Render Free
+
+1. In [Resend Domains](https://resend.com/domains), add a domain or subdomain you control. Ask campus IT to publish the DNS records shown by Resend if the college manages DNS. Wait for verification. You can use a dedicated sending subdomain such as `notify.example.org` even if students have addresses at `students.example.edu`. The default Resend test sender can only send to the address on your Resend account.
+2. Create a [sending-only API key](https://resend.com/api-keys) scoped to that domain. In the existing Render service's **Environment**, add `RESEND_API_KEY` and set `EMAIL_FROM` to a sender on the verified domain, for example `MentorConnect <hello@notify.example.org>`. Save and deploy. Leave the student domain restriction unset for this first test.
+3. Use **Forgot password?** with an existing test account you control. Choose its original role. Check the inbox, spam folder and Resend delivery events. Confirm that the link points to your service, change the password and sign in again. The app deliberately gives the same acknowledgement for an unregistered address.
+4. After successful delivery, set `STUDENT_EMAIL_DOMAINS` to the exact student domain or list of domains and deploy again. Test **Create account → Student → Send code** with a new approved mailbox and the campus invite. Check rejection of an unrelated domain. Existing accounts are unaffected. Mentors still require coordinator approval.
+
+## 6. Enable optional AI coaching
+
+1. Confirm institutional consent for sending questions and approved excerpts to OpenAI. Set up [API billing](https://platform.openai.com/settings/organization/billing/overview) separately from any ChatGPT subscription. Use a dedicated project, monitor usage and configure budget alerts. Alerts do not cap spending.
+2. Create a [project API key](https://platform.openai.com/api-keys) with access to Chat Completions. In the Render service's **Environment**, add `OPENAI_API_KEY`, set `ENABLE_COACH=true` and save and deploy. The default model is `gpt-4.1-mini`. An override must support strict function calling.
+3. Publish a non-sensitive community post containing practical advice, such as a SQL practice plan. Select the option allowing excerpts to be shared with OpenAI. As a student, open **AI mentor match**, ask for help with the same topic and opt in to coaching. Check the cited post before saving a suggested goal.
+4. If none of the top three posts has an eligible excerpt, the question stays local. If generation fails, local results still work. Check the service logs for the provider HTTP status. A 401 can indicate invalid credentials and a 429 can indicate quota or rate limits. Set `ENABLE_COACH=false` and redeploy to stop external coaching without affecting matching.
+
 ## Configuration reference
 
 | Setting | Handling |
@@ -81,7 +101,7 @@ Leaving both `CAMPUS_INVITE` and `STUDENT_EMAIL_DOMAINS` blank opens student sig
 | `RESEND_API_KEY`, `EMAIL_FROM` | Optional HTTPS mail credentials and verified sender. |
 | `EMAIL_USER`, `EMAIL_PASS` | Optional Gmail SMTP credentials. |
 | `NEXT_PUBLIC_HOST` | Public canonical origin. Never store a secret in a public variable. |
-| `ENABLE_COACH`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional external coaching. The Blueprint disables it. The default model is `gpt-4.1-mini`. |
+| `ENABLE_COACH`, `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional external coaching. The app defaults to off. The default model is `gpt-4.1-mini`. |
 
 ## Pilot acceptance checklist
 

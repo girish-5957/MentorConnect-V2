@@ -10,9 +10,8 @@ export async function POST(req) {
     const input = await bodyFor(req, 20);
     const query = z.string().trim().min(3).max(400).parse(input.query);
     const { results } = await search(auth, { query }, 4);
-    const { posts } = await snapshot(auth);
-    const generate =
-      input.generate === true && process.env.ENABLE_COACH === "true";
+    const { posts, coach } = await snapshot(auth);
+    const generate = input.generate === true && coach === true;
     if (generate)
       check(
         !/(@|https?:|\d{8,})/.test(query),

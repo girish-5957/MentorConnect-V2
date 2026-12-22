@@ -24,5 +24,5 @@ services:
         generateValue: true
       - key: CAMPUS_INVITE
         generateValue: true
-      - key: ENABLE_COACH
-        value: "false"
+    # Keep optional mail and coaching settings in the service dashboard.
+    # Coaching defaults to off in the app, even when ENABLE_COACH is absent.

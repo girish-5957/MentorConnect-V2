@@ -1,3 +1,4 @@
+import { mailConfigured, recoveryOrigin } from "@/lib/account-mail.mjs";
 import { domains } from "@/lib/campus.mjs";
 import {
   identity,
@@ -7,6 +8,7 @@ import {
   respond,
   failure,
   configured,
+  coachConfigured,
 } from "@/lib/mongodb";
 import { change, check } from "@/lib/actions.mjs";
 
@@ -20,6 +22,8 @@ export async function GET(req) {
             me: null,
             configured: configured(),
             invite: !!process.env.CAMPUS_INVITE,
+            recovery: mailConfigured() && !!recoveryOrigin(),
+            coach: coachConfigured(),
           }),
       verifyEmail: !!domains().length,
     });

@@ -193,7 +193,13 @@ function Match() {
             </>
           )}
           {result.generate && !result.answer && (
-            <p>No coaching answer available. Showing local results.</p>
+            <p>
+              {result.coachStatus === "no_sources"
+                ? "No matching posts have shareable excerpts. Your question stayed on MentorConnect."
+                : result.coachStatus === "unsupported"
+                  ? "The coach couldn’t suggest a goal supported by these posts."
+                  : "Coaching is temporarily unavailable. Showing local results."}
+            </p>
           )}
           <h3>Closest mentors</h3>
           <People

@@ -56,7 +56,8 @@ export async function checkDeployment(value, request = fetch) {
     "Open student registration. Configure an invite or verified college email domains before sharing.",
   );
   await get("/api/matches", 401);
-  return { invite: state.invite, verifyEmail: state.verifyEmail };
+  const { invite, verifyEmail, recovery, coach } = state;
+  return { invite, verifyEmail, recovery, coach };
 }
 
 if (import.meta.main) {
@@ -70,6 +71,16 @@ if (import.meta.main) {
       "Student email verification",
       result.verifyEmail ? "enabled" : "disabled",
     );
+    for (const [label, flag] of [
+      ["Password recovery", result.recovery],
+      ["Opt-in AI coaching", result.coach],
+    ]) {
+      console.log(
+        label,
+        flag === undefined ? "unknown" : flag ? "configured" : "off",
+      );
+    }
+    console.log("Settings only. Test delivery and coaching separately.");
   } catch (error) {
     console.error("Deployment check failed.", error.message);
     process.exitCode = 1;

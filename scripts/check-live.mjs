@@ -1,5 +1,4 @@
 import { checkDeployment } from "./check-deployment.mjs";
-import { issueCode } from "../lib/campus.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { MongoClient, ObjectId } from "mongodb";
@@ -30,6 +29,8 @@ try {
   server = spawn(
     process.execPath,
     [
+      "--import",
+      "./tests/provider-stubs.mjs",
       "node_modules/next/dist/bin/next",
       "start",
       "-p",
@@ -38,7 +39,7 @@ try {
       "127.0.0.1",
     ],
     {
-      stdio: "inherit",
+      stdio: ["ignore", "inherit", "inherit", "ipc"],
       env: {
         ...process.env,
         MONGODB_URI: uri,
@@ -47,13 +48,22 @@ try {
         JWT_SECRET: key,
         STUDENT_EMAIL_DOMAINS: "example.invalid",
         CAMPUS_INVITE: invite,
-        RESEND_API_KEY: "",
+        RESEND_API_KEY: "test-resend",
+        EMAIL_FROM: "team@example.invalid",
+        NEXT_PUBLIC_HOST: "https://campus.example.invalid",
+        OPENAI_API_KEY: "test-openai",
         EMAIL_USER: "",
         EMAIL_PASS: "",
-        ENABLE_COACH: "false",
+        ENABLE_COACH: "true",
       },
     },
   );
+  const mail = [],
+    coaching = [];
+  server.on("message", (msg) => {
+    if (msg.mail) mail.push(msg.mail);
+    if (msg.coaching) coaching.push(msg.coaching);
+  });
   for (let i = 0; i < 50; i++) {
     await pause(250);
     if (server.exitCode !== null) throw Error("Server did not start");
@@ -64,6 +74,7 @@ try {
 
   const release = await checkDeployment(new URL(root).origin);
   assert.ok(release.invite && release.verifyEmail);
+  assert.ok(release.recovery && release.coach);
   console.log("deployment check passed");
   function actor() {
     let cookie = "";
@@ -131,15 +142,17 @@ try {
   await student("guide", { query: "cloud" }, 401);
   await student("account", { ...a, email: "wrong@elsewhere.invalid" }, 400);
   await student("account", a, 400);
-  for (const data of [a, c])
-    await issueCode(
-      db,
-      data.email,
-      async (code) => {
-        data.code = code;
-      },
-      key,
-    );
+  for (const data of [a, c]) {
+    await student("account", {
+      action: "code",
+      email: data.email,
+      role: data.role,
+      invite,
+    });
+    const message = mail.shift();
+    assert.deepEqual(message.to, [data.email]);
+    data.code = message.text.match(/\b[0-9]{8}\b/)[0];
+  }
   await student("account", a);
   await student("account", a, 400);
   console.log("domain, verification code and replay checks ok");
@@ -325,8 +338,12 @@ try {
     0,
   );
   console.log("private sessions, ratings and confirmed referrals ok");
+  const prompt = { query: "Test SQL", generate: true };
+  assert.equal((await student("guide", prompt)).coachStatus, "no_sources");
+  assert.equal(coaching.length, 0);
   await mentor("workspace", {
     action: "publish",
+    coachAllowed: "on",
     kind: "interviews",
     title: "Test SQL",
     body: "test",
@@ -352,7 +369,17 @@ try {
   await student("workspace", { action: "removeSearch", id: saved.id });
   console.log("post, contact, saved searches and login ok");
   assert.ok((await student("guide", { query: "data science" })).matches.length);
-  console.log("live AI ok");
+  assert.equal(coaching.length, 0);
+  const coached = await student("guide", prompt);
+  assert.equal(coached.goal, "Solve two SQL problems");
+  assert.equal(coached.answer, "Practice SQL joins. [1]");
+  assert.deepEqual(coaching, [
+    {
+      question: prompt.query,
+      excerpts: [{ source: 1, text: "Test SQL. test" }],
+    },
+  ]);
+  console.log("local matching and simulated opt-in coaching ok");
 
   const report = (await admin("admin")).contact[0];
   await admin("admin", { action: "resolve", id: report._id });
@@ -390,6 +417,32 @@ try {
   assert.equal((await mentor("workspace")).me.verified, false);
   assert.equal((await student("matches", {})).total, 0);
   console.log("moderation ok");
+
+  const guest = actor();
+  const forgot = { action: "forgot", role: "student", email: a.email };
+  await guest("account", { ...forgot, email: "missing@example.invalid" });
+  assert.equal(mail.length, 0);
+  await guest("account", forgot);
+  const resetEmail = mail.shift();
+  assert.deepEqual(resetEmail.to, [a.email]);
+  const link = new URL(resetEmail.text.split(" ").at(-1));
+  assert.equal(
+    link.origin + link.pathname,
+    "https://campus.example.invalid/resetPassword",
+  );
+  const reset = {
+    action: "reset",
+    role: link.searchParams.get("role"),
+    token: link.searchParams.get("token"),
+    password: crypto.randomUUID(),
+  };
+  await guest("account", reset);
+  assert.equal((await student("workspace")).me, null);
+  await guest("account", reset, 400);
+  await student("account", { ...a, action: "login", password: reset.password });
+  console.log(
+    "simulated recovery mail, single-use reset and session revocation ok",
+  );
   // Exercise ranking over a campus-sized collection, independent of page order.
   // Reuse vectors for identical descriptions. This database is private to this test.
   const { profileVector } = await import("../lib/search.mjs");
